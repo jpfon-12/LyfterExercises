@@ -1,6 +1,6 @@
 import FreeSimpleGUI as sg
 import re
-from persistencia import *
+from persistencia import save_data, export_csv
 from logica import FinanceManager
 from datetime import datetime
 
@@ -229,7 +229,7 @@ def refresh_table(window, finance_manager, filtered_list=None):
         total_balance = finance_manager.calculate_balance(filtered_list)
     rows = get_transactions_rows(transactions_to_show)
     category_colors = get_category_color(finance_manager.categories_list)#calls the function to get the color per category
-    color_for_row = get_color_rows(finance_manager.transactions_list, category_colors)#calls the function to get the colors of the rows
+    color_for_row = get_color_rows(transactions_to_show, category_colors)#calls the function to get the colors of the rows
     window["-TABLE-"].update(values=rows)
     window["-TABLE-"].update(row_colors=color_for_row)
     window["-TOTAL_INCOME-"].update(value=format_currency(total_income))
@@ -279,4 +279,8 @@ def format_currency(amount):#this function returns the amount as text, like ₡5
         return f"- ₡{abs(amount):,.2f}"
     else:
         return f" ₡{abs(amount):,.2f}"
+
+
+def show_error(message):
+    sg.popup(message)
 

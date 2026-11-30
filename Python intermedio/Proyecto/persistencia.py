@@ -1,6 +1,7 @@
 from logica import Category, Transaction
 import csv, json, os
 
+
 BASE_DIR = os.path.dirname(__file__)
 FILE_PATH = os.path.join(BASE_DIR, "finanzas.json")
 CSV_FILE_PATH = os.path.join(BASE_DIR, "finanzas.csv")
@@ -17,10 +18,8 @@ def load_data():
         for transaction_dict in data["transactions"]: #rebuild each transaction dictionary into a Transaction object
             transaction = Transaction.from_dict(transaction_dict)
             transactions_list.append(transaction)
-    #if FileNotFoundError or JSONDecodeError found (first time running the app) the except keeps the lists empty
+    #if FileNotFoundError found (first time running the app) the except keeps the lists empty
     except FileNotFoundError:
-        pass
-    except json.JSONDecodeError as ex:
         pass
     return categories_list, transactions_list
 

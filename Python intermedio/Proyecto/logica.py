@@ -6,7 +6,10 @@ class Category:
 
     def __init__(self, name, color=None):
         self.name = name.strip().capitalize()#removes empty spaces from the name and capitalizes the first letter of the string
-        self.color = color
+        if color and color.strip():
+            self.color = color.strip()
+        else:
+            self.color = None#sets color to None if user does not select a color of the category
         self.validate_name() #validates right away, so an invalid category can never be created
 
     def __str__(self):
@@ -47,36 +50,38 @@ class Transaction:
         self.validate_title() 
         self.validate_type_transaction()
         self.validate_amount()
-        self.validate_positive_negative_amount()
+        self.adjust_amount_sign()
         self.validate_date()
 
     def __str__(self):
         return f"Date: {self.date} | Title: {self.title} | Category: {self.category} | Amount: {self.amount} | Transaction {self.type_transaction}"
 
     def __eq__(self, transaction):#compares if 2 transactions have same data
-            if not isinstance(transaction, Transaction):#returns false if transaction is not a Transaction object
-                        return False
-            if self.title == transaction.title and self.type_transaction == transaction.type_transaction and self.amount == transaction.amount and self.category == transaction.category and self.date == transaction.date:
-                return True
-            else:
-                return False
+        if not isinstance(transaction, Transaction):#returns false if transaction is not a Transaction object
+                    return False
+        if self.title == transaction.title and self.type_transaction == transaction.type_transaction and self.amount == transaction.amount and self.category == transaction.category and self.date == transaction.date:
+            return True
+        else:
+            return False
             
     def validate_title(self):#validates the title is not empty
-            if self.title == "":
-                raise ValueError("El titulo no puede estar vacio")
+        if self.title == "":
+            raise ValueError("El titulo no puede estar vacio")
 
     def validate_type_transaction(self):#validates the type transaction is either expense or income
         if self.type_transaction != "expense" and self.type_transaction != "income":
             raise ValueError("Tipo de transaccion invalido. Seleccione Ingreso o Gasto")
 
     def validate_amount(self):#validates the amount is a valid number 
-        try:
+        try: 
             float_amount = float(self.amount)
             self.amount = float_amount
         except ValueError:
             raise ValueError("Error. Monto invalido")
+        if self.amount == 0:
+            raise ValueError("Error. El monto debe ser mayor que cero")
 
-    def validate_positive_negative_amount(self):#validates if the category is expense so modifies the amount to negative value and positive value if an income
+    def adjust_amount_sign(self):#validates if the category is expense so modifies the amount to negative value and positive value if an income
         if self.type_transaction == "expense":
             negative_amount = -abs(self.amount)
             self.amount = negative_amount
@@ -95,12 +100,12 @@ class Transaction:
 
 
     def to_dict(self):#converts from object to dict, so can save it to the JSON file
-            dict_transaction = {"title": self.title,
-                            "type_transaction": self.type_transaction,
-                            "amount": self.amount,
-                            "category": self.category,
-                            "date": self.date,}
-            return dict_transaction
+        dict_transaction = {"title": self.title,
+                        "type_transaction": self.type_transaction,
+                        "amount": self.amount,
+                        "category": self.category,
+                        "date": self.date,}
+        return dict_transaction
 
     @classmethod
     def from_dict(cls, dict_transaction): #converts from dict to object to load data back from the JSON file
@@ -115,10 +120,7 @@ class FinanceManager:
         self.transactions_list = transactions_list if transactions_list is not None else []
 
     def add_category(self, name, color):
-        try:
-            category = Category(name, color)
-        except ValueError:
-            raise
+        category = Category(name, color)
         if category in self.categories_list:#internally calling the __eq__ method from Category class to check if there are duplicate categories in the list
             raise ValueError("Esta categoria ya existe")
         else:
@@ -138,40 +140,40 @@ class FinanceManager:
 
     def calculate_total_incomes(self, filtered_list=None): #returns the sum of all incomes; uses filtered_list if provided, otherwise all transactions
         total_income = 0
-        if filtered_list is None: #no filter applied, sum over every transaction
-            for transaction in self.transactions_list:
-                if transaction.type_transaction == "income":
-                    total_income += transaction.amount
-        else:  # sum only over the filtered transactions
-            for transaction in filtered_list:
-                if transaction.type_transaction == "income":
-                    total_income += transaction.amount
+        transactions = self.get_transaction_from_list(filtered_list)
+        for transaction in transactions:
+            if transaction.type_transaction == "income":
+                total_income += transaction.amount
         return total_income
 
 
-    def calculate_total_expenses(self, filtered_list=None): #returns the sum of all expenses as a positive number. uses filtered_list if provided
+    def calculate_total_expenses(self, filtered_list=None): #returns the sum of all expenses as a positive number
         total_expense = 0
-        if filtered_list is None: #no filter applied, sum over every transaction
-            for transaction in self.transactions_list:
-                if transaction.type_transaction == "expense":
-                    total_expense += transaction.amount
-        else: # sum only over the filtered transactions
-            for transaction in filtered_list:
-                if transaction.type_transaction == "expense":
-                    total_expense += transaction.amount
+        transactions = self.get_transaction_from_list(filtered_list)
+        for transaction in transactions:
+            if transaction.type_transaction == "expense":
+                total_expense += transaction.amount
         convert_total_expense = abs(total_expense)#converts the negative number into positive to show it to the end user
         return convert_total_expense
 
 
     def calculate_balance(self, filtered_list=None): #returns income minus expenses by summing every amount (expenses are already negative). uses filtered_list if provided
         balance = 0
+        transactions = self.get_transaction_from_list(filtered_list)
+        for transaction in transactions:
+            balance += transaction.amount
+        return balance
+
+
+    def get_transaction_from_list(self, filtered_list=None):#function gets all the transactions from list to pass them over to other transactions that need them 
+        transactions = []
         if filtered_list is None: #no filter applied, sum over every transaction
             for transaction in self.transactions_list:
-                balance += transaction.amount
-        else: # sum only over the filtered transactions
+                transactions.append(transaction)
+        else:
             for transaction in filtered_list:
-                balance += transaction.amount
-        return balance
+                transactions.append(transaction)
+        return transactions
 
 
     def filter_transactions_per_date(self, date_from, date_to):
@@ -183,7 +185,10 @@ class FinanceManager:
             raise ValueError("Formato de fecha inválido (use dd/mm/yyyy)")
         for transaction in self.transactions_list:
             transaction_date = datetime.strptime(transaction.date, DATE_FORMAT).date() 
-            if transaction_date >= object_date_from and transaction_date <= object_date_to:
-                filtered_list.append(transaction)
+            if object_date_from < object_date_to:
+                if transaction_date >= object_date_from and transaction_date <= object_date_to:
+                    filtered_list.append(transaction)
+            else:
+                raise ValueError("Ingrese un rango de fechas valido")
         return filtered_list
 

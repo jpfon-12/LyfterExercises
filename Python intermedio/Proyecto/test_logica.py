@@ -99,3 +99,30 @@ def test_calculate_totals_with_known_transactions():
     assert total_income == 1000
     assert total_expenses == 500
     assert balance == 500
+
+
+def test_filter_transactions_per_date():
+    #Arrange
+    finance_manager = FinanceManager()
+    finance_manager.add_category("Comida",None)
+    finance_manager.add_new_transaction("Antes", "expense", "100", "Comida", "01/07/2026")
+    finance_manager.add_new_transaction("Borde inicio", "expense", "200", "Comida", "10/07/2026")
+    finance_manager.add_new_transaction("Dentro", "expense", "300", "Comida", "15/07/2026")
+    finance_manager.add_new_transaction("Borde fin", "expense", "400", "Comida", "20/07/2026")
+    finance_manager.add_new_transaction("Despues", "expense", "500", "Comida", "25/07/2026")
+    #Act
+    result = finance_manager.filter_transactions_per_date("10/07/2026", "20/07/2026")
+    #Assert
+    titles = []
+    for transaction in result:
+        titles.append(transaction.title)
+
+
+def test_add_new_transactions_with_unknown_category():
+    #Arrange
+    finance_manager = FinanceManager()
+    finance_manager.add_category("Comida", None)
+    #Act/Assert
+    with pytest.raises(ValueError):
+        finance_manager.add_new_transaction("cine", "expense", "5000", "Inexistente", "21/11/2026")
+    assert finance_manager.transactions_list == []
